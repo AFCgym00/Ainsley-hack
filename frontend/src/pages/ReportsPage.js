@@ -8,6 +8,23 @@ import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+const CATEGORY_DISPLAY = {
+  'light_bill': '💡 Light Bill',
+  'mobile_bill': '📱 Mobile Bill',
+  'rent': '🏠 Rent',
+  'maintenance': '🔧 Maintenance',
+  'tax': '🏛 Tax/GST',
+  'school_fees': '🏫 School Fees',
+  'tuition_fees': '📚 Tuition Fees',
+  'arbi_fees': '📖 Arbi Fees',
+  'salary': '👨‍🏫 Salary',
+  'loan_emi': '🏦 Loan EMI',
+  'internet': '🌐 Internet',
+  'water_bill': '🚰 Water Bill',
+  'food': '🍽 Food',
+  'other': '📦 Other'
+};
+
 const ReportsPage = () => {
   const [transactions, setTransactions] = useState([]);
   const [limit, setLimit] = useState('50');
@@ -99,7 +116,7 @@ const ReportsPage = () => {
                     <td className="p-3">{trans.description}</td>
                     <td className="p-3">
                       <span className="px-2 py-1 bg-purple-100 text-purple-700 rounded text-sm">
-                        {trans.category}
+                        {CATEGORY_DISPLAY[trans.category] || trans.category}
                       </span>
                     </td>
                     <td className={`p-3 text-right font-semibold ${

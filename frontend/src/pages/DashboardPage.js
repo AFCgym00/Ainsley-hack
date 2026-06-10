@@ -8,6 +8,23 @@ import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+const CATEGORY_DISPLAY = {
+  'light_bill': '💡 Light Bill',
+  'mobile_bill': '📱 Mobile Bill',
+  'rent': '🏠 Rent',
+  'maintenance': '🔧 Maintenance',
+  'tax': '🏛 Tax/GST',
+  'school_fees': '🏫 School Fees',
+  'tuition_fees': '📚 Tuition Fees',
+  'arbi_fees': '📖 Arbi Fees',
+  'salary': '👨‍🏫 Salary',
+  'loan_emi': '🏦 Loan EMI',
+  'internet': '🌐 Internet',
+  'water_bill': '🚰 Water Bill',
+  'food': '🍽 Food',
+  'other': '📦 Other'
+};
+
 const DashboardPage = () => {
   const [stats, setStats] = useState(null);
   const [recent, setRecent] = useState([]);
@@ -68,12 +85,13 @@ const DashboardPage = () => {
       </Card>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-6 bg-gradient-to-br from-green-50 to-emerald-50 border-green-200">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-green-700 font-medium">Total Income</p>
               <p className="text-3xl font-bold text-green-900">₹{stats?.total_income?.toFixed(0) || '0'}</p>
+              <p className="text-xs text-green-600 mt-1">This Month: ₹{stats?.this_month_income?.toFixed(0) || '0'}</p>
             </div>
             <TrendingUp className="w-10 h-10 text-green-600" />
           </div>
@@ -84,6 +102,7 @@ const DashboardPage = () => {
             <div>
               <p className="text-sm text-red-700 font-medium">Total Expenses</p>
               <p className="text-3xl font-bold text-red-900">₹{stats?.total_expenses?.toFixed(0) || '0'}</p>
+              <p className="text-xs text-red-600 mt-1">This Month: ₹{stats?.this_month_expense?.toFixed(0) || '0'}</p>
             </div>
             <TrendingDown className="w-10 h-10 text-red-600" />
           </div>
@@ -92,10 +111,30 @@ const DashboardPage = () => {
         <Card className="p-6 bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-blue-700 font-medium">Balance</p>
+              <p className="text-sm text-blue-700 font-medium">Net Balance</p>
               <p className="text-3xl font-bold text-blue-900">₹{stats?.balance?.toFixed(0) || '0'}</p>
             </div>
             <Heart className="w-10 h-10 text-blue-600" />
+          </div>
+        </Card>
+
+        <Card className="p-6 bg-gradient-to-br from-purple-50 to-pink-50 border-purple-200">
+          <div>
+            <p className="text-xs text-purple-700 font-medium mb-2">Payment Balances</p>
+            <div className="space-y-1">
+              <div className="flex justify-between text-sm">
+                <span className="text-purple-600">💵 Cash:</span>
+                <span className="font-semibold">₹{stats?.cash_in_hand?.toFixed(0) || '0'}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-purple-600">📱 PhonePe:</span>
+                <span className="font-semibold">₹{stats?.phonepe_balance?.toFixed(0) || '0'}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-purple-600">🏦 Bank:</span>
+                <span className="font-semibold">₹{stats?.bank_balance?.toFixed(0) || '0'}</span>
+              </div>
+            </div>
           </div>
         </Card>
       </div>
@@ -146,7 +185,9 @@ const DashboardPage = () => {
               <div key={idx} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
                 <div>
                   <p className="font-medium">{trans.description}</p>
-                  <p className="text-sm text-gray-600">{trans.category} • {new Date(trans.date).toLocaleDateString()}</p>
+                  <p className="text-sm text-gray-600">
+                    {CATEGORY_DISPLAY[trans.category] || trans.category} • {new Date(trans.date).toLocaleDateString()}
+                  </p>
                 </div>
                 <p className={`text-lg font-bold ${
                   trans.type === 'income' ? 'text-green-600' : 'text-red-600'

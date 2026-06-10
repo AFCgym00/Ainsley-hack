@@ -63,6 +63,7 @@ class Transaction(BaseModel):
     amount: float
     description: str
     date: datetime
+    payment_method: Optional[str] = "cash"
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class TransactionCreate(BaseModel):
@@ -71,6 +72,7 @@ class TransactionCreate(BaseModel):
     amount: float
     description: str
     date: datetime
+    payment_method: Optional[str] = "cash"
 
 class NaturalLanguageRequest(BaseModel):
     text: str
@@ -81,6 +83,9 @@ class DashboardStats(BaseModel):
     balance: float
     this_month_income: float
     this_month_expense: float
+    cash_in_hand: float
+    phonepe_balance: float
+    bank_balance: float
 
 # Auth helpers
 def create_access_token(data: dict):
@@ -115,16 +120,22 @@ def parse_natural_language(text: str) -> Optional[dict]:
         return None
     amount = float(amount_match.group(1))
     
-    # Category detection (bilingual)
+    # Category detection (bilingual) - Updated with all 14 categories
     category_keywords = {
-        'groceries': ['sabzi', 'grocery', 'सब्जी', 'किराना', 'kirana', 'vegetables', 'fruits'],
-        'rent': ['rent', 'किराया', 'kiraya'],
-        'bills': ['bill', 'बिल', 'electricity', 'light', 'mobile', 'internet'],
-        'medical': ['doctor', 'medicine', 'hospital', 'दवा', 'dawa', 'medical'],
-        'food': ['food', 'खाना', 'khana', 'dinner', 'lunch', 'breakfast'],
-        'transport': ['petrol', 'fuel', 'taxi', 'auto', 'bus', 'transport'],
-        'education': ['school', 'fees', 'books', 'tuition', 'स्कूल'],
-        'salary': ['salary', 'income', 'payment', 'तनख्वाह'],
+        'light_bill': ['light', 'electricity', 'bijli', 'बिजली', 'current'],
+        'mobile_bill': ['mobile', 'phone', 'recharge', 'मोबाइल'],
+        'rent': ['rent', 'किराया', 'kiraya', 'makaan'],
+        'maintenance': ['maintenance', 'रखरखाव', 'repair', 'मरम्मत'],
+        'tax': ['tax', 'gst', 'टैक्स', 'कर'],
+        'school_fees': ['school', 'स्कूल', 'fees', 'फीस'],
+        'tuition_fees': ['tuition', 'coaching', 'ट्यूशन'],
+        'arbi_fees': ['arbi', 'arabic', 'madrasa', 'मदरसा', 'अरबी'],
+        'salary': ['salary', 'वेतन', 'tankhwah', 'तनख्वाह', 'income', 'payment'],
+        'loan_emi': ['loan', 'emi', 'कर्ज', 'क़र्ज़', 'installment'],
+        'internet': ['internet', 'wifi', 'broadband', 'इंटरनेट'],
+        'water_bill': ['water', 'पानी', 'paani', 'jal'],
+        'food': ['food', 'खाना', 'khana', 'dinner', 'lunch', 'breakfast', 'grocery', 'sabzi'],
+        'other': ['other', 'अन्य', 'misc', 'miscellaneous']
     }
     
     category = 'other'
@@ -134,14 +145,22 @@ def parse_natural_language(text: str) -> Optional[dict]:
             break
     
     # Type detection
-    income_keywords = ['income', 'salary', 'payment', 'received', 'मिला', 'credit']
+    income_keywords = ['income', 'salary', 'payment', 'received', 'मिला', 'credit', 'वेतन', 'tankhwah']
     trans_type = 'income' if any(kw in text for kw in income_keywords) else 'expense'
+    
+    # Payment method detection
+    payment_method = 'cash'
+    if any(word in text for word in ['phonepe', 'phone pe', 'upi', 'online', 'digital']):
+        payment_method = 'phonepe'
+    elif any(word in text for word in ['bank', 'transfer', 'neft', 'imps']):
+        payment_method = 'bank'
     
     return {
         'type': trans_type,
         'category': category,
         'amount': amount,
-        'description': text[:200]
+        'description': text[:200],
+        'payment_method': payment_method
     }
 
 # Auth endpoints
@@ -257,6 +276,18 @@ async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
                 "this_month": [
                     {"$match": {"date": {"$gte": start_of_month}}},
                     {"$group": {"_id": "$type", "total": {"$sum": "$amount"}}}
+                ],
+                "cash": [
+                    {"$match": {"payment_method": "cash"}},
+                    {"$group": {"_id": "$type", "total": {"$sum": "$amount"}}}
+                ],
+                "phonepe": [
+                    {"$match": {"payment_method": "phonepe"}},
+                    {"$group": {"_id": "$type", "total": {"$sum": "$amount"}}}
+                ],
+                "bank": [
+                    {"$match": {"payment_method": "bank"}},
+                    {"$group": {"_id": "$type", "total": {"$sum": "$amount"}}}
                 ]
             }
         }
@@ -266,7 +297,8 @@ async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
     if not result:
         return DashboardStats(
             total_income=0, total_expenses=0, balance=0,
-            this_month_income=0, this_month_expense=0
+            this_month_income=0, this_month_expense=0,
+            cash_in_hand=0, phonepe_balance=0, bank_balance=0
         )
     
     data = result[0]
@@ -275,21 +307,60 @@ async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
     month_income = sum(item["total"] for item in data["this_month"] if item["_id"] == "income")
     month_expense = sum(item["total"] for item in data["this_month"] if item["_id"] == "expense")
     
+    cash_income = sum(item["total"] for item in data["cash"] if item["_id"] == "income")
+    cash_expense = sum(item["total"] for item in data["cash"] if item["_id"] == "expense")
+    
+    phonepe_income = sum(item["total"] for item in data["phonepe"] if item["_id"] == "income")
+    phonepe_expense = sum(item["total"] for item in data["phonepe"] if item["_id"] == "expense")
+    
+    bank_income = sum(item["total"] for item in data["bank"] if item["_id"] == "income")
+    bank_expense = sum(item["total"] for item in data["bank"] if item["_id"] == "expense")
+    
     return DashboardStats(
         total_income=total_income,
         total_expenses=total_expenses,
         balance=total_income - total_expenses,
         this_month_income=month_income,
-        this_month_expense=month_expense
+        this_month_expense=month_expense,
+        cash_in_hand=cash_income - cash_expense,
+        phonepe_balance=phonepe_income - phonepe_expense,
+        bank_balance=bank_income - bank_expense
     )
 
 @api_router.get("/dashboard/recent")
 async def get_recent_transactions(current_user: User = Depends(get_current_user)):
-    transactions = await db.transactions.find({}, {"_id": 0, "date": 1, "type": 1, "category": 1, "amount": 1, "description": 1}).sort("date", -1).limit(10).to_list(10)
+    transactions = await db.transactions.find({}, {"_id": 0, "date": 1, "type": 1, "category": 1, "amount": 1, "description": 1, "payment_method": 1}).sort("date", -1).limit(10).to_list(10)
     for trans in transactions:
         if isinstance(trans.get('date'), str):
             trans['date'] = datetime.fromisoformat(trans['date'])
     return transactions
+
+# Categories list
+@api_router.get("/categories")
+async def get_categories():
+    return {
+        "expense_categories": [
+            {"id": "light_bill", "name": "💡 Light Bill", "emoji": "💡"},
+            {"id": "mobile_bill", "name": "📱 Mobile Bill", "emoji": "📱"},
+            {"id": "rent", "name": "🏠 Rent", "emoji": "🏠"},
+            {"id": "maintenance", "name": "🔧 Maintenance", "emoji": "🔧"},
+            {"id": "tax", "name": "🏛 Tax / GST", "emoji": "🏛"},
+            {"id": "school_fees", "name": "🏫 School Fees", "emoji": "🏫"},
+            {"id": "tuition_fees", "name": "📚 Tuition Fees", "emoji": "📚"},
+            {"id": "arbi_fees", "name": "📖 Arbi Fees", "emoji": "📖"},
+            {"id": "salary", "name": "👨‍🏫 Salary", "emoji": "👨‍🏫"},
+            {"id": "loan_emi", "name": "🏦 Loan EMI", "emoji": "🏦"},
+            {"id": "internet", "name": "🌐 Internet Bill", "emoji": "🌐"},
+            {"id": "water_bill", "name": "🚰 Water Bill", "emoji": "🚰"},
+            {"id": "food", "name": "🍽 Food", "emoji": "🍽"},
+            {"id": "other", "name": "📦 Other", "emoji": "📦"}
+        ],
+        "payment_methods": [
+            {"id": "cash", "name": "💵 Cash"},
+            {"id": "phonepe", "name": "📱 PhonePe/UPI"},
+            {"id": "bank", "name": "🏦 Bank Transfer"}
+        ]
+    }
 
 app.include_router(api_router)
 
