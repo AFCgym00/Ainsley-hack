@@ -2,230 +2,162 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { Plus, TrendingUp, TrendingDown, Wallet, Building2 } from 'lucide-react';
+import { Input } from '../components/ui/input';
+import { Send, TrendingUp, TrendingDown, Heart } from 'lucide-react';
 import { toast } from 'sonner';
-import TransactionModal from '../components/TransactionModal';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const DashboardPage = () => {
   const [stats, setStats] = useState(null);
-  const [recentTransactions, setRecentTransactions] = useState([]);
-  const [categoryTotals, setCategoryTotals] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
+  const [recent, setRecent] = useState([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatHistory, setChatHistory] = useState([]);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    fetchDashboardData();
+    fetchData();
   }, []);
 
-  const fetchDashboardData = async () => {
+  const fetchData = async () => {
     try {
-      const [statsRes, recentRes, categoryRes] = await Promise.all([
+      const [statsRes, recentRes] = await Promise.all([
         axios.get(`${API}/dashboard/stats`),
-        axios.get(`${API}/dashboard/recent-transactions`),
-        axios.get(`${API}/dashboard/category-totals`)
+        axios.get(`${API}/dashboard/recent`)
       ]);
       setStats(statsRes.data);
-      setRecentTransactions(recentRes.data);
-      setCategoryTotals(categoryRes.data);
+      setRecent(recentRes.data);
     } catch (error) {
-      toast.error('Failed to load dashboard data');
+      toast.error('Failed to load data');
+    }
+  };
+
+  const handleChatSubmit = async (e) => {
+    e.preventDefault();
+    if (!chatInput.trim()) return;
+
+    const userMessage = chatInput;
+    setChatInput('');
+    setChatHistory(prev => [...prev, { type: 'user', text: userMessage }]);
+    setLoading(true);
+
+    try {
+      const res = await axios.post(`${API}/ai/parse`, { text: userMessage });
+      setChatHistory(prev => [...prev, { type: 'ai', text: res.data.message, success: res.data.success }]);
+      if (res.data.success) {
+        fetchData();
+      }
+    } catch (error) {
+      setChatHistory(prev => [...prev, { type: 'ai', text: 'Sorry, there was an error. Please try again.', success: false }]);
     } finally {
       setLoading(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="text-lg" style={{ color: 'var(--text-secondary)' }}>Loading...</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6" data-testid="dashboard-page">
-      <div className="flex justify-between items-center">
-        <h1 
-          className="text-4xl font-light tracking-tight" 
-          style={{ fontFamily: 'Manrope, sans-serif', color: 'var(--text-primary)' }}
-        >
-          Dashboard
-        </h1>
-        <Button 
-          data-testid="add-transaction-button"
-          onClick={() => setShowModal(true)}
-          style={{ backgroundColor: '#B75D46', color: '#FFFFFF' }}
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Add Transaction
-        </Button>
-      </div>
+    <div className="space-y-6 pb-20" data-testid="dashboard-page">
+      {/* Memorial Section */}
+      <Card className="p-8 text-center border-2 border-purple-200 bg-gradient-to-br from-purple-50 to-pink-50">
+        <div className="flex flex-col items-center">
+          <Heart className="w-12 h-12 text-purple-600 mb-3" />
+          <h2 className="text-2xl font-bold text-purple-900 mb-2">🕊 In Loving Memory 🕊</h2>
+          <p className="text-lg text-purple-800 font-semibold">Khurshid</p>
+          <p className="text-purple-700 mt-2 italic">"Forever in our hearts, guiding us with love"</p>
+          <p className="text-sm text-purple-600 mt-3">This portal honors your legacy through our family's journey</p>
+        </div>
+      </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card 
-          data-testid="net-profit-card"
-          className="p-6 border rounded-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
-          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-        >
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="p-6 bg-gradient-to-br from-green-50 to-emerald-50 border-green-200">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs uppercase tracking-[0.2em] font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
-                Net Profit
-              </p>
-              <p className="text-4xl font-light" style={{ color: '#5A8265' }}>
-                ₹{stats?.net_profit?.toFixed(2) || '0.00'}
-              </p>
+              <p className="text-sm text-green-700 font-medium">Total Income</p>
+              <p className="text-3xl font-bold text-green-900">₹{stats?.total_income?.toFixed(0) || '0'}</p>
             </div>
-            {stats?.net_profit >= 0 ? (
-              <TrendingUp className="w-8 h-8" style={{ color: '#5A8265' }} />
-            ) : (
-              <TrendingDown className="w-8 h-8" style={{ color: '#D16053' }} />
-            )}
+            <TrendingUp className="w-10 h-10 text-green-600" />
           </div>
         </Card>
 
-        <Card 
-          data-testid="cash-in-hand-card"
-          className="p-6 border rounded-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
-          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-        >
+        <Card className="p-6 bg-gradient-to-br from-red-50 to-rose-50 border-red-200">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs uppercase tracking-[0.2em] font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
-                Cash in Hand
-              </p>
-              <p className="text-4xl font-light" style={{ color: 'var(--text-primary)' }}>
-                ₹{stats?.cash_in_hand?.toFixed(2) || '0.00'}
-              </p>
+              <p className="text-sm text-red-700 font-medium">Total Expenses</p>
+              <p className="text-3xl font-bold text-red-900">₹{stats?.total_expenses?.toFixed(0) || '0'}</p>
             </div>
-            <Wallet className="w-8 h-8" style={{ color: '#B75D46' }} />
+            <TrendingDown className="w-10 h-10 text-red-600" />
           </div>
         </Card>
 
-        <Card 
-          data-testid="bank-balance-card"
-          className="p-6 border rounded-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
-          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-        >
+        <Card className="p-6 bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs uppercase tracking-[0.2em] font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
-                Bank Balance
-              </p>
-              <p className="text-4xl font-light" style={{ color: 'var(--text-primary)' }}>
-                ₹{stats?.bank_balance?.toFixed(2) || '0.00'}
-              </p>
+              <p className="text-sm text-blue-700 font-medium">Balance</p>
+              <p className="text-3xl font-bold text-blue-900">₹{stats?.balance?.toFixed(0) || '0'}</p>
             </div>
-            <Building2 className="w-8 h-8" style={{ color: '#B75D46' }} />
+            <Heart className="w-10 h-10 text-blue-600" />
           </div>
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card 
-          data-testid="income-card"
-          className="p-6 border rounded-lg"
-          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-        >
-          <p className="text-xs uppercase tracking-[0.2em] font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
-            Total Income
-          </p>
-          <p className="text-2xl font-medium" style={{ color: '#5A8265' }}>
-            ₹{stats?.total_income?.toFixed(2) || '0.00'}
-          </p>
-        </Card>
+      {/* AI Chat Section */}
+      <Card className="p-6 bg-gradient-to-br from-indigo-50 to-purple-50 border-indigo-200">
+        <h3 className="text-xl font-bold text-indigo-900 mb-4">🤖 AI Assistant - Just Tell Me!</h3>
+        <p className="text-indigo-700 mb-4">Type naturally: "200 rupees sabzi li" or "₹5000 salary mili"</p>
+        
+        <div className="space-y-3 mb-4 max-h-64 overflow-y-auto" data-testid="chat-history">
+          {chatHistory.map((msg, idx) => (
+            <div key={idx} className={`p-3 rounded-lg ${
+              msg.type === 'user' 
+                ? 'bg-indigo-100 ml-8 text-right' 
+                : msg.success 
+                  ? 'bg-green-100 mr-8'
+                  : 'bg-red-100 mr-8'
+            }`}>
+              <p className="text-sm font-medium">{msg.type === 'user' ? 'You' : 'AI'}</p>
+              <p>{msg.text}</p>
+            </div>
+          ))}
+        </div>
 
-        <Card 
-          data-testid="expenses-card"
-          className="p-6 border rounded-lg"
-          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-        >
-          <p className="text-xs uppercase tracking-[0.2em] font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>
-            Total Expenses
-          </p>
-          <p className="text-2xl font-medium" style={{ color: '#D16053' }}>
-            ₹{stats?.total_expenses?.toFixed(2) || '0.00'}
-          </p>
-        </Card>
-      </div>
+        <form onSubmit={handleChatSubmit} className="flex gap-2">
+          <Input
+            data-testid="chat-input"
+            placeholder="Bas boliye... (e.g., 500 ki grocery li)"
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            disabled={loading}
+            className="flex-1"
+          />
+          <Button data-testid="chat-submit" type="submit" disabled={loading}>
+            <Send className="w-4 h-4" />
+          </Button>
+        </form>
+      </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card 
-          className="p-6 border rounded-lg"
-          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-        >
-          <h3 className="text-xl font-medium mb-4" style={{ fontFamily: 'Manrope, sans-serif', color: 'var(--text-primary)' }}>
-            Recent Transactions
-          </h3>
-          <div className="space-y-3" data-testid="recent-transactions-list">
-            {recentTransactions.length === 0 ? (
-              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No transactions yet</p>
-            ) : (
-              recentTransactions.map((trans) => (
-                <div 
-                  key={trans.id} 
-                  className="flex justify-between items-center p-3 rounded border"
-                  style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-muted)' }}
-                  data-testid={`transaction-${trans.id}`}
-                >
-                  <div>
-                    <p className="font-medium" style={{ color: 'var(--text-primary)' }}>{trans.description}</p>
-                    <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{trans.category}</p>
-                  </div>
-                  <p 
-                    className="text-lg font-medium"
-                    style={{ color: trans.type === 'income' ? '#5A8265' : '#D16053' }}
-                  >
-                    {trans.type === 'income' ? '+' : '-'}₹{trans.amount.toFixed(2)}
-                  </p>
+      {/* Recent Transactions */}
+      <Card className="p-6">
+        <h3 className="text-xl font-bold mb-4">Recent Activity</h3>
+        <div className="space-y-2" data-testid="recent-transactions">
+          {recent.length === 0 ? (
+            <p className="text-gray-500 text-center py-4">No transactions yet. Start by chatting with AI!</p>
+          ) : (
+            recent.map((trans, idx) => (
+              <div key={idx} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                <div>
+                  <p className="font-medium">{trans.description}</p>
+                  <p className="text-sm text-gray-600">{trans.category} • {new Date(trans.date).toLocaleDateString()}</p>
                 </div>
-              ))
-            )}
-          </div>
-        </Card>
-
-        <Card 
-          className="p-6 border rounded-lg"
-          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
-        >
-          <h3 className="text-xl font-medium mb-4" style={{ fontFamily: 'Manrope, sans-serif', color: 'var(--text-primary)' }}>
-            Category Breakdown
-          </h3>
-          <div className="space-y-3" data-testid="category-totals-list">
-            {categoryTotals.length === 0 ? (
-              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>No categories yet</p>
-            ) : (
-              categoryTotals.slice(0, 8).map((cat) => (
-                <div 
-                  key={cat.category} 
-                  className="flex justify-between items-center"
-                  data-testid={`category-${cat.category}`}
-                >
-                  <p style={{ color: 'var(--text-primary)' }}>{cat.category}</p>
-                  <p 
-                    className="font-medium"
-                    style={{ color: cat.total >= 0 ? '#5A8265' : '#D16053' }}
-                  >
-                    ₹{Math.abs(cat.total).toFixed(2)}
-                  </p>
-                </div>
-              ))
-            )}
-          </div>
-        </Card>
-      </div>
-
-      {showModal && (
-        <TransactionModal
-          onClose={() => setShowModal(false)}
-          onSuccess={() => {
-            setShowModal(false);
-            fetchDashboardData();
-          }}
-        />
-      )}
+                <p className={`text-lg font-bold ${
+                  trans.type === 'income' ? 'text-green-600' : 'text-red-600'
+                }`}>
+                  {trans.type === 'income' ? '+' : '-'}₹{trans.amount.toFixed(0)}
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+      </Card>
     </div>
   );
 };

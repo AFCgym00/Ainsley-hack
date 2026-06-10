@@ -1,121 +1,61 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { useTheme } from '../contexts/ThemeContext';
-import { useOffline } from '../contexts/OfflineContext';
 import { Button } from './ui/button';
-import { Home, FileText, DollarSign, LogOut, Moon, Sun, Wifi, WifiOff, RefreshCw } from 'lucide-react';
+import { Home, FileText, LogOut, Heart } from 'lucide-react';
 
 const Layout = ({ children }) => {
   const { user, logout } = useAuth();
-  const { darkMode, toggleDarkMode } = useTheme();
-  const { isOnline, syncPending } = useOffline();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const navItems = [
-    { path: '/dashboard', label: 'Dashboard', icon: Home },
-    { path: '/transactions', label: 'Transactions', icon: DollarSign },
-    { path: '/reports', label: 'Reports', icon: FileText },
-  ];
-
   return (
-    <div className="min-h-screen" style={{ backgroundColor: 'var(--background)' }}>
-      <header 
-        className="border-b z-50 sticky top-0"
-        style={{ 
-          backgroundColor: 'var(--surface)',
-          borderColor: 'var(--border)'
-        }}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center gap-8">
-              <h1 
-                className="text-xl font-medium tracking-tight cursor-pointer" 
-                style={{ fontFamily: 'Manrope, sans-serif', color: 'var(--text-primary)' }}
-                onClick={() => navigate('/dashboard')}
-                data-testid="app-title"
-              >
-                Home Tracker
-              </h1>
-              
-              <nav className="hidden md:flex gap-1">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = location.pathname === item.path;
-                  return (
-                    <button
-                      key={item.path}
-                      data-testid={`nav-${item.path.slice(1)}`}
-                      onClick={() => navigate(item.path)}
-                      className="flex items-center gap-2 px-4 py-2 rounded-md transition-colors"
-                      style={{
-                        backgroundColor: isActive ? 'var(--surface-muted)' : 'transparent',
-                        color: isActive ? '#B75D46' : 'var(--text-secondary)',
-                        fontFamily: 'IBM Plex Sans, sans-serif'
-                      }}
-                    >
-                      <Icon className="w-4 h-4" />
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </nav>
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50">
+      <header className="bg-white shadow-md sticky top-0 z-50 border-b-4 border-purple-300">
+        <div className="max-w-7xl mx-auto px-4 py-4">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center gap-3">
+              <Heart className="w-8 h-8 text-purple-600" />
+              <div>
+                <h1 className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+                  Shaikh Family Portal
+                </h1>
+                <p className="text-xs text-gray-600">Tracking with love ❤️</p>
+              </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div 
-                className="flex items-center gap-2 px-3 py-1.5 rounded text-xs font-medium"
-                style={{
-                  backgroundColor: isOnline ? '#5A826520' : '#D1605320',
-                  color: isOnline ? '#5A8265' : '#D16053'
-                }}
-                data-testid="online-status"
-              >
-                {syncPending ? (
-                  <>
-                    <RefreshCw className="w-3 h-3 animate-spin" />
-                    Syncing
-                  </>
-                ) : isOnline ? (
-                  <>
-                    <Wifi className="w-3 h-3" />
-                    Online
-                  </>
-                ) : (
-                  <>
-                    <WifiOff className="w-3 h-3" />
-                    Offline
-                  </>
-                )}
+            <div className="flex items-center gap-4">
+              <div className="hidden sm:flex gap-2">
+                <Button
+                  data-testid="nav-dashboard"
+                  variant={location.pathname === '/dashboard' ? 'default' : 'ghost'}
+                  onClick={() => navigate('/dashboard')}
+                  className="flex items-center gap-2"
+                >
+                  <Home className="w-4 h-4" />
+                  Home
+                </Button>
+                <Button
+                  data-testid="nav-reports"
+                  variant={location.pathname === '/reports' ? 'default' : 'ghost'}
+                  onClick={() => navigate('/reports')}
+                  className="flex items-center gap-2"
+                >
+                  <FileText className="w-4 h-4" />
+                  Reports
+                </Button>
               </div>
 
-              <Button
-                data-testid="theme-toggle-button"
-                variant="ghost"
-                size="sm"
-                onClick={toggleDarkMode}
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </Button>
-
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 pl-4 border-l">
                 <div className="text-right hidden sm:block">
-                  <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                    {user?.name}
-                  </p>
-                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    {user?.role}
-                  </p>
+                  <p className="font-medium text-sm">{user?.name}</p>
+                  <p className="text-xs text-gray-600">{user?.role}</p>
                 </div>
                 <Button
                   data-testid="logout-button"
                   variant="ghost"
-                  size="sm"
                   onClick={logout}
-                  style={{ color: '#D16053' }}
+                  className="text-red-600"
                 >
                   <LogOut className="w-4 h-4" />
                 </Button>
@@ -125,9 +65,13 @@ const Layout = ({ children }) => {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="max-w-7xl mx-auto px-4 py-8">
         {children}
       </main>
+
+      <footer className="text-center py-6 text-gray-600 text-sm">
+        Made with ❤️ for the Shaikh Family | {new Date().getFullYear()}
+      </footer>
     </div>
   );
 };
