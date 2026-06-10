@@ -231,6 +231,49 @@ async def login(request: LoginRequest):
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
 
+# Member Management endpoints
+@api_router.get("/members/list")
+async def list_members(current_user: User = Depends(get_current_user)):
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    members = await db.users.find(
+        {},
+        {"_id": 0, "password_hash": 0, "pin_hash": 0}
+    ).to_list(100)
+    
+    for member in members:
+        if isinstance(member.get('created_at'), str):
+            member['created_at'] = datetime.fromisoformat(member['created_at'])
+    
+    return members
+
+@api_router.put("/members/{user_id}/role")
+async def update_member_role(
+    user_id: str,
+    role_data: dict,
+    current_user: User = Depends(get_current_user)
+):
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    if user_id == current_user.id:
+        raise HTTPException(status_code=400, detail="Cannot change your own role")
+    
+    new_role = role_data.get("role")
+    if new_role not in ["admin", "member"]:
+        raise HTTPException(status_code=400, detail="Invalid role")
+    
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"role": new_role}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    return {"message": f"Role updated to {new_role}"}
+
 @api_router.post("/auth/set-pin")
 async def set_pin(request: PINSetRequest, current_user: User = Depends(get_current_user)):
     if len(request.pin) != 4 or not request.pin.isdigit():

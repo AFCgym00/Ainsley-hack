@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { Button } from './ui/button';
-import { Home, FileText, LogOut, Heart, Moon, Sun, Sparkles, Calculator } from 'lucide-react';
+import { Home, FileText, LogOut, Heart, Moon, Sun, Sparkles, Calculator, Users } from 'lucide-react';
 
 const Layout = ({ children }) => {
   const { user, logout } = useAuth();
@@ -46,15 +46,28 @@ const Layout = ({ children }) => {
                   <Sparkles className="w-4 h-4" />
                   AI Guardian
                 </Button>
-                <Button
-                  data-testid="nav-settlements"
-                  variant={location.pathname === '/settlements' ? 'default' : 'ghost'}
-                  onClick={() => navigate('/settlements')}
-                  className="flex items-center gap-2"
-                >
-                  <Calculator className="w-4 h-4" />
-                  Settlements
-                </Button>
+                {user?.role === 'admin' && (
+                  <>
+                    <Button
+                      data-testid="nav-settlements"
+                      variant={location.pathname === '/settlements' ? 'default' : 'ghost'}
+                      onClick={() => navigate('/settlements')}
+                      className="flex items-center gap-2"
+                    >
+                      <Calculator className="w-4 h-4" />
+                      Settlements
+                    </Button>
+                    <Button
+                      data-testid="nav-members"
+                      variant={location.pathname === '/members' ? 'default' : 'ghost'}
+                      onClick={() => navigate('/members')}
+                      className="flex items-center gap-2"
+                    >
+                      <Users className="w-4 h-4" />
+                      Members
+                    </Button>
+                  </>
+                )}
                 <Button
                   data-testid="nav-reports"
                   variant={location.pathname === '/reports' ? 'default' : 'ghost'}
