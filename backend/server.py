@@ -261,21 +261,59 @@ async def delete_transaction(
 # Dashboard endpoint
 @api_router.get("/dashboard/stats", response_model=DashboardStats)
 async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
-    transactions = await db.transactions.find({}, {"_id": 0, "type": 1, "amount": 1, "payment_method": 1}).to_list(5000)
+    pipeline = [
+        {
+            "$facet": {
+                "income_expense": [
+                    {
+                        "$group": {
+                            "_id": "$type",
+                            "total": {"$sum": "$amount"}
+                        }
+                    }
+                ],
+                "cash_totals": [
+                    {"$match": {"payment_method": "cash"}},
+                    {
+                        "$group": {
+                            "_id": "$type",
+                            "total": {"$sum": "$amount"}
+                        }
+                    }
+                ],
+                "bank_totals": [
+                    {"$match": {"payment_method": {"$in": ["bank", "upi", "card"]}}},
+                    {
+                        "$group": {
+                            "_id": "$type",
+                            "total": {"$sum": "$amount"}
+                        }
+                    }
+                ]
+            }
+        }
+    ]
     
-    total_income = sum(t["amount"] for t in transactions if t["type"] == "income")
-    total_expenses = sum(t["amount"] for t in transactions if t["type"] == "expense")
-    net_profit = total_income - total_expenses
+    result = await db.transactions.aggregate(pipeline).to_list(1)
+    if not result:
+        return DashboardStats(
+            total_income=0,
+            total_expenses=0,
+            net_profit=0,
+            cash_in_hand=0,
+            bank_balance=0
+        )
     
-    cash_transactions = [t for t in transactions if t.get("payment_method") == "cash"]
-    cash_income = sum(t["amount"] for t in cash_transactions if t["type"] == "income")
-    cash_expenses = sum(t["amount"] for t in cash_transactions if t["type"] == "expense")
-    cash_in_hand = cash_income - cash_expenses
+    data = result[0]
     
-    bank_transactions = [t for t in transactions if t.get("payment_method") in ["bank", "upi", "card"]]
-    bank_income = sum(t["amount"] for t in bank_transactions if t["type"] == "income")
-    bank_expenses = sum(t["amount"] for t in bank_transactions if t["type"] == "expense")
-    bank_balance = bank_income - bank_expenses
+    total_income = sum(item["total"] for item in data["income_expense"] if item["_id"] == "income")
+    total_expenses = sum(item["total"] for item in data["income_expense"] if item["_id"] == "expense")
+    
+    cash_income = sum(item["total"] for item in data["cash_totals"] if item["_id"] == "income")
+    cash_expenses = sum(item["total"] for item in data["cash_totals"] if item["_id"] == "expense")
+    
+    bank_income = sum(item["total"] for item in data["bank_totals"] if item["_id"] == "income")
+    bank_expenses = sum(item["total"] for item in data["bank_totals"] if item["_id"] == "expense")
     
     return DashboardStats(
         total_income=total_income,
