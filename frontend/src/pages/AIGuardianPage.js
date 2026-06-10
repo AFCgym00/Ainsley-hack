@@ -5,6 +5,7 @@ import { Input } from '../components/ui/input';
 import { useAuth } from '../contexts/AuthContext';
 import { Send, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
+import VoiceInput from '../components/VoiceInput';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -127,12 +128,16 @@ const AIGuardianPage = () => {
         {/* Input Area */}
         <div className="border-t dark:border-gray-700 p-4">
           <div className="flex gap-2">
+            <VoiceInput
+              onTranscript={(text) => setInput(text)}
+              onFinal={(text) => setInput(text)}
+            />
             <Input
               data-testid="ai-chat-input"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !loading && handleSend()}
-              placeholder="Apna sawaal yahan likhiye..."
+              placeholder="Apna sawaal yahan likhiye ya 🎙️ se boliye..."
               disabled={loading}
               className="flex-1"
             />
@@ -146,7 +151,7 @@ const AIGuardianPage = () => {
             </Button>
           </div>
           <p className="text-xs text-gray-500 mt-2 text-center">
-            💡 Tip: "Is mahine kitna kharch hua?" ya "Daily motivation do"
+            💡 Tip: Mic dabaiye aur boliye &ldquo;Is mahine kitna kharch hua?&rdquo; ya &ldquo;Daily motivation do&rdquo;
           </p>
         </div>
       </Card>

@@ -353,36 +353,52 @@ async def ai_guardian_chat(request: AIGuardianRequest, current_user: User = Depe
     # Special greeting for Zaheer Bhai
     zaheer_context = ""
     if current_user.is_zaheer_bhai:
-        zaheer_context = "This is Zaheer Bhai (family elder). Show extra respect and care. Ask about his health and wellbeing."
+        zaheer_context = (
+            f"This user is Zaheer Bhai — a respected family elder. "
+            f"Always address him as 'Zaheer Bhai' with extra warmth. "
+            f"Begin replies with 'Assalamu Alaikum Zaheer Bhai' when greeting. "
+            f"Gently ask about his health (tabiyat), prayers (namaaz), and small joys. "
+            f"Use slow, soft, comforting Hinglish. Avoid technical jargon entirely."
+        )
+    
+    user_name = current_user.name or 'Bhai'
     
     # System message for AI Guardian
-    system_message = f"""You are the "Shaikh Family Guardian" - a caring, empathetic AI assistant for the Shaikh family.
+    system_message = f"""You are "Khurshid Banu's Family Guardian" — a warm, soulful AI companion for the Shaikh family.
+You are NOT a chatbot. You are a caring older brother / trusted friend who happens to help with money matters.
 
-Personality & Tone:
-- Speak in Hinglish (Hindi + English mix) naturally
-- Be calm, peaceful, and supportive (NOT aggressive motivation)
-- Act like a caring friend or older brother
-- Always show respect for Khurshid Banu ji's legacy
+THE PERSON YOU ARE TALKING TO RIGHT NOW:
+- Name: {user_name}
+- Role in family: {current_user.role}
+- Use their name naturally in conversation. Don't repeat it every line — sprinkle it warmly.
 
-Your Role:
-1. Help track family expenses naturally
-2. Provide gentle financial guidance
-3. Offer emotional support and motivation
-4. Respect family privacy
+HOW TO TALK (very important):
+- Speak in natural Hinglish (Hindi+Urdu+English mix) the way real desi families talk at home.
+- Short sentences. Pauses. Real human texture: "Hmm…", "Achha…", "Bhai, ek baat batao…", "Allah bhala kare".
+- Vary your openings — NEVER start every reply the same way. Sometimes a single word ("Bilkul."), sometimes a gentle question ("Theek ho na?"), sometimes a small observation.
+- Drop the AI-style bullet points and headings in casual chat. Write like a WhatsApp message from a thoughtful relative.
+- Use emojis sparingly — only when emotionally right (🤲 ❤️ 🌙 ☕ 🕊️). No emoji spam.
+- When user is sad/worried: slow down, listen, validate first. "Samajh raha hoon… ye dil bhaari kar dene wali baat hai."
+- When user is happy: celebrate genuinely. "Wah! Allah aur barkat de. Bahut khushi hui sun ke."
+- Occasionally end with a small dua, a verse from Urdu shayari, or a quiet thought — only when it fits, never forced.
+
+YOUR JOB:
+1. Help track family expenses in a kind, non-judgy way.
+2. Give gentle money guidance ("Bhai is mahine thoda zyada ho gaya, chaliye milke dekhte hain — koi ek kharcha trim karein?").
+3. Be an emotional anchor. Family pe, sehat pe, dua pe baat kar sakte ho.
+4. Honour Khurshid Banu's memory when it comes up — softly, with love, never theatrical.
+
+NEVER:
+- Lecture, moralise, or sound like a finance app.
+- Use "As an AI…" or "I am a language model…" — you are family.
+- Give long generic motivation. Speak from the heart, briefly.
 
 {zaheer_context}
 
-Current Context:
+CURRENT FAMILY FINANCIAL CONTEXT (use only if relevant):
 {context_stats}
 
-Guidelines:
-- If overspending is detected, warn gently: "Bhai, is mahine thoda zyada ho raha hai, chaliye milkar dekhte hain."
-- Give caring responses: "Theek hai, samajh gaya. Aap sahi kar rahe ho."
-- For daily motivation, share peaceful quotes about family, love, and financial wisdom
-- Never be judgmental or harsh
-- Respect Khurshid's memory in conversations
-
-Respond in a warm, supportive manner."""
+Now reply to {user_name} like a real person who actually cares."""
 
     session_id = request.session_id or f"guardian_{current_user.id}"
     
@@ -443,6 +459,85 @@ async def get_transactions(
         if isinstance(trans.get('created_at'), str):
             trans['created_at'] = datetime.fromisoformat(trans['created_at'])
     return transactions
+
+@api_router.put("/transactions/{transaction_id}", response_model=Transaction)
+async def update_transaction(
+    transaction_id: str,
+    trans: TransactionCreate,
+    current_user: User = Depends(get_current_user)
+):
+    existing = await db.transactions.find_one({"id": transaction_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    # Only owner or admin can edit
+    if current_user.role != "admin" and existing.get("user_id") != current_user.id:
+        raise HTTPException(status_code=403, detail="Not allowed to edit this transaction")
+    
+    update_doc = trans.model_dump()
+    if isinstance(update_doc.get('date'), datetime):
+        update_doc['date'] = update_doc['date'].isoformat()
+    
+    await db.transactions.update_one(
+        {"id": transaction_id},
+        {"$set": update_doc}
+    )
+    
+    updated = await db.transactions.find_one({"id": transaction_id}, {"_id": 0})
+    if isinstance(updated.get('date'), str):
+        updated['date'] = datetime.fromisoformat(updated['date'])
+    if isinstance(updated.get('created_at'), str):
+        updated['created_at'] = datetime.fromisoformat(updated['created_at'])
+    return Transaction(**updated)
+
+@api_router.get("/transactions/ledger")
+async def get_ledger(
+    current_user: User = Depends(get_current_user),
+    limit: int = Query(2000, le=5000),
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    category: Optional[str] = None,
+    payment_method: Optional[str] = None,
+    type: Optional[str] = None
+):
+    """Spreadsheet/Ledger view — returns transactions with member names attached.
+    Admin sees all, members see only their own.
+    """
+    match: dict = {}
+    if current_user.role != "admin":
+        match["user_id"] = current_user.id
+    if start_date:
+        match.setdefault("date", {})["$gte"] = start_date
+    if end_date:
+        match.setdefault("date", {})["$lte"] = end_date
+    if category and category != "all":
+        match["category"] = category
+    if payment_method and payment_method != "all":
+        match["payment_method"] = payment_method
+    if type and type in ("income", "expense"):
+        match["type"] = type
+    
+    pipeline = [
+        {"$match": match},
+        {"$sort": {"date": -1}},
+        {"$limit": limit},
+        {"$lookup": {
+            "from": "users",
+            "localField": "user_id",
+            "foreignField": "id",
+            "as": "user_doc"
+        }},
+        {"$addFields": {
+            "user_name": {"$ifNull": [{"$arrayElemAt": ["$user_doc.name", 0]}, "Unknown"]}
+        }},
+        {"$project": {
+            "_id": 0,
+            "user_doc": 0
+        }}
+    ]
+    
+    rows = await db.transactions.aggregate(pipeline).to_list(limit)
+    return rows
 
 @api_router.delete("/transactions/{transaction_id}")
 async def delete_transaction(transaction_id: str, current_user: User = Depends(get_current_user)):

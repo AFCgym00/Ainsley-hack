@@ -5,6 +5,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Send, TrendingUp, TrendingDown, Heart } from 'lucide-react';
 import { toast } from 'sonner';
+import VoiceInput from '../components/VoiceInput';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -160,9 +161,13 @@ const DashboardPage = () => {
         </div>
 
         <form onSubmit={handleChatSubmit} className="flex gap-2">
+          <VoiceInput
+            onTranscript={(text) => setChatInput(text)}
+            onFinal={(text) => setChatInput(text)}
+          />
           <Input
             data-testid="chat-input"
-            placeholder="Bas boliye... (e.g., 500 ki grocery li)"
+            placeholder="Bas boliye 🎙️ ya likhiye... (e.g., 500 ki grocery li)"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
             disabled={loading}

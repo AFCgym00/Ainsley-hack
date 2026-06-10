@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { Button } from './ui/button';
-import { Home, FileText, LogOut, Heart, Moon, Sun, Sparkles, Calculator, Users } from 'lucide-react';
+import { Home, FileText, LogOut, Heart, Moon, Sun, Sparkles, Calculator, Users, FileSpreadsheet } from 'lucide-react';
 
 const Layout = ({ children }) => {
   const { user, logout } = useAuth();
@@ -45,6 +45,15 @@ const Layout = ({ children }) => {
                 >
                   <Sparkles className="w-4 h-4" />
                   AI Guardian
+                </Button>
+                <Button
+                  data-testid="nav-spreadsheet"
+                  variant={location.pathname === '/spreadsheet' ? 'default' : 'ghost'}
+                  onClick={() => navigate('/spreadsheet')}
+                  className="flex items-center gap-2"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  Ledger
                 </Button>
                 {user?.role === 'admin' && (
                   <>

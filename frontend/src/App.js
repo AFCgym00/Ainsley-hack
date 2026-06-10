@@ -11,6 +11,7 @@ import ReportsPage from "@/pages/ReportsPage";
 import AIGuardianPage from "@/pages/AIGuardianPage";
 import SettlementsPage from "@/pages/SettlementsPage";
 import MembersPage from "@/pages/MembersPage";
+import SpreadsheetPage from "@/pages/SpreadsheetPage";
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -83,6 +84,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <MembersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/spreadsheet"
+              element={
+                <ProtectedRoute>
+                  <SpreadsheetPage />
                 </ProtectedRoute>
               }
             />
