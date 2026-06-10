@@ -540,6 +540,8 @@ async def search_transactions(
         if isinstance(trans.get('date'), str):
             trans['date'] = datetime.fromisoformat(trans['date'])
     return results
+
+@api_router.get("/dashboard/recent")
 async def get_recent_transactions(current_user: User = Depends(get_current_user)):
     transactions = await db.transactions.find({}, {"_id": 0, "date": 1, "type": 1, "category": 1, "amount": 1, "description": 1, "payment_method": 1}).sort("date", -1).limit(10).to_list(10)
     for trans in transactions:
