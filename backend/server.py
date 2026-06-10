@@ -19,6 +19,7 @@ from fpdf import FPDF
 from openpyxl import Workbook
 from openpyxl.styles import Font
 import pandas as pd
+from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -92,6 +93,10 @@ class TransactionCreate(BaseModel):
 
 class NaturalLanguageRequest(BaseModel):
     text: str
+
+class AIGuardianRequest(BaseModel):
+    message: str
+    session_id: Optional[str] = None
 
 class DashboardStats(BaseModel):
     total_income: float
@@ -274,6 +279,99 @@ async def parse_expense(request: NaturalLanguageRequest, current_user: User = De
         message = f"Theek hai bhai, ₹{parsed['amount']} {parsed['category']} mein add kar diye. Chote kharche hi bachat bante hain! 💚"
     
     return {"success": True, "message": message, "transaction": transaction}
+
+# AI Guardian Chat Endpoint
+@api_router.post("/ai/guardian")
+async def ai_guardian_chat(request: AIGuardianRequest, current_user: User = Depends(get_current_user)):
+    llm_key = os.environ.get('EMERGENT_LLM_KEY')
+    if not llm_key:
+        raise HTTPException(status_code=503, detail="AI Guardian not configured")
+    
+    # Get user stats for context
+    stats_pipeline = [
+        {"$match": {"user_id": current_user.id}},
+        {"$facet": {
+            "totals": [{"$group": {"_id": "$type", "total": {"$sum": "$amount"}}}],
+            "this_month": [
+                {"$match": {"date": {"$gte": datetime.now(timezone.utc).replace(day=1).isoformat()}}},
+                {"$group": {"_id": "$category", "total": {"$sum": "$amount"}}}
+            ]
+        }}
+    ]
+    
+    stats_result = await db.transactions.aggregate(stats_pipeline).to_list(1)
+    context_stats = ""
+    if stats_result:
+        data = stats_result[0]
+        income = sum(item["total"] for item in data.get("totals", []) if item["_id"] == "income")
+        expense = sum(item["total"] for item in data.get("totals", []) if item["_id"] == "expense")
+        context_stats = f"Current financial status: Income ₹{income}, Expenses ₹{expense}, Balance ₹{income-expense}."
+    
+    # Special greeting for Zaheer Bhai
+    zaheer_context = ""
+    if current_user.is_zaheer_bhai:
+        zaheer_context = "This is Zaheer Bhai (family elder). Show extra respect and care. Ask about his health and wellbeing."
+    
+    # System message for AI Guardian
+    system_message = f"""You are the "Shaikh Family Guardian" - a caring, empathetic AI assistant for the Shaikh family.
+
+Personality & Tone:
+- Speak in Hinglish (Hindi + English mix) naturally
+- Be calm, peaceful, and supportive (NOT aggressive motivation)
+- Act like a caring friend or older brother
+- Always show respect for Khurshid Banu ji's legacy
+
+Your Role:
+1. Help track family expenses naturally
+2. Provide gentle financial guidance
+3. Offer emotional support and motivation
+4. Respect family privacy
+
+{zaheer_context}
+
+Current Context:
+{context_stats}
+
+Guidelines:
+- If overspending is detected, warn gently: "Bhai, is mahine thoda zyada ho raha hai, chaliye milkar dekhte hain."
+- Give caring responses: "Theek hai, samajh gaya. Aap sahi kar rahe ho."
+- For daily motivation, share peaceful quotes about family, love, and financial wisdom
+- Never be judgmental or harsh
+- Respect Khurshid's memory in conversations
+
+Respond in a warm, supportive manner."""
+
+    session_id = request.session_id or f"guardian_{current_user.id}"
+    
+    async def generate_response():
+        try:
+            chat = LlmChat(
+                api_key=llm_key,
+                session_id=session_id,
+                system_message=system_message
+            ).with_model("openai", "gpt-4o")
+            
+            user_msg = UserMessage(text=request.message)
+            
+            async for event in chat.stream_message(user_msg):
+                if isinstance(event, TextDelta):
+                    yield f"data: {event.content}\n\n"
+                elif isinstance(event, StreamDone):
+                    yield "data: [DONE]\n\n"
+                    break
+        except Exception as e:
+            yield f"data: Error: {str(e)}\n\n"
+            yield "data: [DONE]\n\n"
+    
+    return StreamingResponse(
+        generate_response(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive"
+        }
+    )
 
 # Transaction endpoints
 @api_router.post("/transactions", response_model=Transaction)
@@ -579,6 +677,54 @@ async def search_transactions(
         if isinstance(trans.get('date'), str):
             trans['date'] = datetime.fromisoformat(trans['date'])
     return results
+
+# Settlement Calculator
+@api_router.get("/settlements/calculate")
+async def calculate_settlements(current_user: User = Depends(get_current_user)):
+    # Get all family members
+    users = await db.users.find({"family_group": current_user.family_group}, {"_id": 0, "id": 1, "name": 1}).to_list(100)
+    
+    # Calculate per-person expenses and income
+    balances = {}
+    for user in users:
+        user_transactions = await db.transactions.find(
+            {"user_id": user["id"]},
+            {"_id": 0, "type": 1, "amount": 1}
+        ).to_list(5000)
+        
+        income = sum(t["amount"] for t in user_transactions if t["type"] == "income")
+        expense = sum(t["amount"] for t in user_transactions if t["type"] == "expense")
+        balances[user["id"]] = {
+            "name": user["name"],
+            "income": income,
+            "expense": expense,
+            "balance": income - expense
+        }
+    
+    # Calculate settlements (who owes whom)
+    settlements = []
+    creditors = {uid: bal for uid, bal in balances.items() if bal["balance"] > 0}
+    debtors = {uid: bal for uid, bal in balances.items() if bal["balance"] < 0}
+    
+    for debtor_id, debtor_data in debtors.items():
+        debt_amount = abs(debtor_data["balance"])
+        for creditor_id, creditor_data in creditors.items():
+            if creditor_data["balance"] > 0 and debt_amount > 0:
+                settlement_amount = min(debt_amount, creditor_data["balance"])
+                settlements.append({
+                    "from": debtor_data["name"],
+                    "to": creditor_data["name"],
+                    "amount": settlement_amount
+                })
+                debt_amount -= settlement_amount
+                creditors[creditor_id]["balance"] -= settlement_amount
+    
+    return {
+        "balances": balances,
+        "settlements": settlements,
+        "total_family_expense": sum(bal["expense"] for bal in balances.values()),
+        "total_family_income": sum(bal["income"] for bal in balances.values())
+    }
 
 @api_router.get("/dashboard/recent")
 async def get_recent_transactions(current_user: User = Depends(get_current_user)):

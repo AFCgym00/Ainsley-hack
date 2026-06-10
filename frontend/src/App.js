@@ -8,6 +8,8 @@ import Layout from "@/components/Layout";
 import AuthPage from "@/pages/AuthPage";
 import DashboardPage from "@/pages/DashboardPage";
 import ReportsPage from "@/pages/ReportsPage";
+import AIGuardianPage from "@/pages/AIGuardianPage";
+import SettlementsPage from "@/pages/SettlementsPage";
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -28,6 +30,15 @@ const ProtectedRoute = ({ children }) => {
 };
 
 function App() {
+  // Register service worker for PWA
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/service-worker.js')
+        .then(reg => console.log('Service Worker registered'))
+        .catch(err => console.log('Service Worker registration failed:', err));
+    });
+  }
+
   return (
     <BrowserRouter>
       <ThemeProvider>
@@ -47,6 +58,22 @@ function App() {
               element={
                 <ProtectedRoute>
                   <ReportsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ai-guardian"
+              element={
+                <ProtectedRoute>
+                  <AIGuardianPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settlements"
+              element={
+                <ProtectedRoute>
+                  <SettlementsPage />
                 </ProtectedRoute>
               }
             />

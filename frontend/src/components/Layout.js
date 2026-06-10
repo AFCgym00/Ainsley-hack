@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { Button } from './ui/button';
-import { Home, FileText, LogOut, Heart, Moon, Sun } from 'lucide-react';
+import { Home, FileText, LogOut, Heart, Moon, Sun, Sparkles, Calculator } from 'lucide-react';
 
 const Layout = ({ children }) => {
   const { user, logout } = useAuth();
@@ -36,6 +36,24 @@ const Layout = ({ children }) => {
                 >
                   <Home className="w-4 h-4" />
                   Home
+                </Button>
+                <Button
+                  data-testid="nav-ai-guardian"
+                  variant={location.pathname === '/ai-guardian' ? 'default' : 'ghost'}
+                  onClick={() => navigate('/ai-guardian')}
+                  className="flex items-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  AI Guardian
+                </Button>
+                <Button
+                  data-testid="nav-settlements"
+                  variant={location.pathname === '/settlements' ? 'default' : 'ghost'}
+                  onClick={() => navigate('/settlements')}
+                  className="flex items-center gap-2"
+                >
+                  <Calculator className="w-4 h-4" />
+                  Settlements
                 </Button>
                 <Button
                   data-testid="nav-reports"
