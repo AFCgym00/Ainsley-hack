@@ -388,7 +388,12 @@ async def get_transactions(
     current_user: User = Depends(get_current_user),
     limit: int = Query(50, le=500)
 ):
-    transactions = await db.transactions.find({}, {"_id": 0}).sort("date", -1).limit(limit).to_list(limit)
+    # Filter by user_id unless admin
+    query = {}
+    if current_user.role != "admin":
+        query["user_id"] = current_user.id
+    
+    transactions = await db.transactions.find(query, {"_id": 0}).sort("date", -1).limit(limit).to_list(limit)
     for trans in transactions:
         if isinstance(trans.get('date'), str):
             trans['date'] = datetime.fromisoformat(trans['date'])
@@ -479,6 +484,11 @@ async def get_report_summary(
     current_user: User = Depends(get_current_user)
 ):
     query = {}
+    
+    # Filter by user_id unless admin
+    if current_user.role != "admin":
+        query["user_id"] = current_user.id
+    
     if start_date:
         query.setdefault("date", {})["$gte"] = start_date
     if end_date:
@@ -486,7 +496,7 @@ async def get_report_summary(
     if category and category != "all":
         query["category"] = category
     
-    transactions = await db.transactions.find(query, {"_id": 0, "date": 1, "type": 1, "amount": 1, "category": 1}).to_list(5000)
+    transactions = await db.transactions.find(query, {"_id": 0, "date": 1, "type": 1, "amount": 1, "category": 1}).to_list(1000)
     
     import pandas as pd
     if not transactions:
@@ -666,11 +676,17 @@ async def search_transactions(
     # Search in description and category
     regex_pattern = {"$regex": q, "$options": "i"}
     query = {
-        "$or": [
-            {"description": regex_pattern},
-            {"category": regex_pattern}
+        "$and": [
+            {"$or": [
+                {"description": regex_pattern},
+                {"category": regex_pattern}
+            ]}
         ]
     }
+    
+    # Filter by user_id unless admin
+    if current_user.role != "admin":
+        query["$and"].append({"user_id": current_user.id})
     
     results = await db.transactions.find(query, {"_id": 0}).sort("date", -1).limit(50).to_list(50)
     for trans in results:
@@ -681,25 +697,62 @@ async def search_transactions(
 # Settlement Calculator
 @api_router.get("/settlements/calculate")
 async def calculate_settlements(current_user: User = Depends(get_current_user)):
-    # Get all family members
-    users = await db.users.find({"family_group": current_user.family_group}, {"_id": 0, "id": 1, "name": 1}).to_list(100)
+    # Only admin can see all family settlements
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only admin can view settlements")
     
-    # Calculate per-person expenses and income
-    balances = {}
-    for user in users:
-        user_transactions = await db.transactions.find(
-            {"user_id": user["id"]},
-            {"_id": 0, "type": 1, "amount": 1}
-        ).to_list(5000)
-        
-        income = sum(t["amount"] for t in user_transactions if t["type"] == "income")
-        expense = sum(t["amount"] for t in user_transactions if t["type"] == "expense")
-        balances[user["id"]] = {
-            "name": user["name"],
-            "income": income,
-            "expense": expense,
-            "balance": income - expense
+    # Get all family members
+    users = await db.users.find(
+        {"family_group": current_user.family_group}, 
+        {"_id": 0, "id": 1, "name": 1}
+    ).to_list(100)
+    
+    user_ids = [user["id"] for user in users]
+    
+    # Fetch all transactions for all users in ONE query using aggregation
+    pipeline = [
+        {"$match": {"user_id": {"$in": user_ids}}},
+        {
+            "$group": {
+                "_id": "$user_id",
+                "income": {
+                    "$sum": {
+                        "$cond": [{"$eq": ["$type", "income"]}, "$amount", 0]
+                    }
+                },
+                "expense": {
+                    "$sum": {
+                        "$cond": [{"$eq": ["$type", "expense"]}, "$amount", 0]
+                    }
+                }
+            }
         }
+    ]
+    
+    transaction_totals = await db.transactions.aggregate(pipeline).to_list(100)
+    
+    # Map user names to their totals
+    user_map = {user["id"]: user["name"] for user in users}
+    balances = {}
+    
+    for total in transaction_totals:
+        user_id = total["_id"]
+        balances[user_id] = {
+            "name": user_map.get(user_id, "Unknown"),
+            "income": total["income"],
+            "expense": total["expense"],
+            "balance": total["income"] - total["expense"]
+        }
+    
+    # Add users with no transactions
+    for user in users:
+        if user["id"] not in balances:
+            balances[user["id"]] = {
+                "name": user["name"],
+                "income": 0,
+                "expense": 0,
+                "balance": 0
+            }
     
     # Calculate settlements (who owes whom)
     settlements = []
@@ -728,7 +781,12 @@ async def calculate_settlements(current_user: User = Depends(get_current_user)):
 
 @api_router.get("/dashboard/recent")
 async def get_recent_transactions(current_user: User = Depends(get_current_user)):
-    transactions = await db.transactions.find({}, {"_id": 0, "date": 1, "type": 1, "category": 1, "amount": 1, "description": 1, "payment_method": 1}).sort("date", -1).limit(10).to_list(10)
+    # Filter by user_id unless admin
+    query = {}
+    if current_user.role != "admin":
+        query["user_id"] = current_user.id
+        
+    transactions = await db.transactions.find(query, {"_id": 0, "date": 1, "type": 1, "category": 1, "amount": 1, "description": 1, "payment_method": 1}).sort("date", -1).limit(10).to_list(10)
     for trans in transactions:
         if isinstance(trans.get('date'), str):
             trans['date'] = datetime.fromisoformat(trans['date'])

@@ -105,7 +105,7 @@ const ReportsPage = () => {
     <div className=\"space-y-6\" data-testid=\"reports-page\">
       <div className=\"flex items-center justify-between\">
         <div>
-          <h1 className=\"text-3xl font-bold\">📊 Reports & Analytics</h1>
+          <h1 className="text-3xl font-bold">Reports & Analytics</h1>
           <p className=\"text-gray-600 mt-1 dark:text-gray-400\">Analyze your family expenses & income</p>
         </div>
         <BarChart3 className=\"w-10 h-10 text-purple-600\" />
