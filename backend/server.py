@@ -15,6 +15,11 @@ from datetime import datetime, timezone, timedelta
 import jwt
 from passlib.context import CryptContext
 
+from fpdf import FPDF
+from openpyxl import Workbook
+from openpyxl.styles import Font
+import pandas as pd
+
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
@@ -327,7 +332,214 @@ async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
         bank_balance=bank_income - bank_expense
     )
 
-@api_router.get("/dashboard/recent")
+# Reports endpoints
+@api_router.get("/reports/summary")
+async def get_report_summary(
+    period: str = Query("monthly", regex="^(daily|weekly|monthly|yearly)$"),
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    category: Optional[str] = None,
+    current_user: User = Depends(get_current_user)
+):
+    query = {}
+    if start_date:
+        query.setdefault("date", {})["$gte"] = start_date
+    if end_date:
+        query.setdefault("date", {})["$lte"] = end_date
+    if category and category != "all":
+        query["category"] = category
+    
+    transactions = await db.transactions.find(query, {"_id": 0, "date": 1, "type": 1, "amount": 1, "category": 1}).to_list(5000)
+    
+    import pandas as pd
+    if not transactions:
+        return {"period": period, "data": [], "summary": {"income": 0, "expense": 0, "balance": 0}}
+    
+    df = pd.DataFrame(transactions)
+    df['date'] = pd.to_datetime(df['date'])
+    
+    total_income = df[df['type'] == 'income']['amount'].sum()
+    total_expense = df[df['type'] == 'expense']['amount'].sum()
+    
+    if period == "daily":
+        df['period'] = df['date'].dt.date.astype(str)
+    elif period == "weekly":
+        df['period'] = df['date'].dt.to_period('W').astype(str)
+    elif period == "monthly":
+        df['period'] = df['date'].dt.to_period('M').astype(str)
+    else:
+        df['period'] = df['date'].dt.to_period('Y').astype(str)
+    
+    grouped = df.groupby(['period', 'type'])['amount'].sum().reset_index()
+    
+    periods = df['period'].unique()
+    result = []
+    for p in sorted(periods):
+        period_data = grouped[grouped['period'] == p]
+        income = period_data[period_data['type'] == 'income']['amount'].sum()
+        expense = period_data[period_data['type'] == 'expense']['amount'].sum()
+        result.append({
+            'period': p,
+            'income': float(income),
+            'expense': float(expense),
+            'balance': float(income - expense)
+        })
+    
+    return {
+        "period": period,
+        "data": result,
+        "summary": {
+            "income": float(total_income),
+            "expense": float(total_expense),
+            "balance": float(total_income - total_expense)
+        }
+    }
+
+@api_router.get("/reports/export/pdf")
+async def export_pdf_report(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    current_user: User = Depends(get_current_user)
+):
+    query = {}
+    if start_date:
+        query.setdefault("date", {})["$gte"] = start_date
+    if end_date:
+        query.setdefault("date", {})["$lte"] = end_date
+    
+    transactions = await db.transactions.find(query, {"_id": 0}).sort("date", -1).to_list(500)
+    
+    from fpdf import FPDF
+    from io import BytesIO
+    
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font('helvetica', 'B', 16)
+    pdf.cell(0, 10, 'Shaikh Family Portal - Financial Report', ln=True, align='C')
+    pdf.ln(5)
+    
+    total_income = sum(t["amount"] for t in transactions if t["type"] == "income")
+    total_expenses = sum(t["amount"] for t in transactions if t["type"] == "expense")
+    
+    pdf.set_font('helvetica', '', 12)
+    pdf.cell(0, 8, f'Report Generated: {datetime.now().strftime("%Y-%m-%d")}', ln=True)
+    pdf.cell(0, 8, f'Total Income: Rs. {total_income:,.2f}', ln=True)
+    pdf.cell(0, 8, f'Total Expenses: Rs. {total_expenses:,.2f}', ln=True)
+    pdf.cell(0, 8, f'Net Balance: Rs. {total_income - total_expenses:,.2f}', ln=True)
+    pdf.ln(5)
+    
+    pdf.set_font('helvetica', 'B', 10)
+    pdf.cell(30, 8, 'Date', border=1)
+    pdf.cell(25, 8, 'Type', border=1)
+    pdf.cell(40, 8, 'Category', border=1)
+    pdf.cell(35, 8, 'Amount', border=1)
+    pdf.cell(60, 8, 'Description', border=1)
+    pdf.ln()
+    
+    pdf.set_font('helvetica', '', 9)
+    for trans in transactions[:100]:
+        date_str = trans['date'][:10] if isinstance(trans['date'], str) else trans['date'].strftime('%Y-%m-%d')
+        pdf.cell(30, 8, date_str, border=1)
+        pdf.cell(25, 8, trans['type'], border=1)
+        pdf.cell(40, 8, trans['category'][:15], border=1)
+        pdf.cell(35, 8, f"{trans['amount']:,.2f}", border=1)
+        desc = trans['description'][:25] if len(trans['description']) > 25 else trans['description']
+        pdf.cell(60, 8, desc, border=1)
+        pdf.ln()
+    
+    pdf_bytes = pdf.output(dest='S').encode('latin1')
+    buffer = BytesIO(pdf_bytes)
+    
+    filename = f"family_report_{datetime.now().strftime('%Y%m%d')}.pdf"
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+    )
+
+@api_router.get("/reports/export/excel")
+async def export_excel_report(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    current_user: User = Depends(get_current_user)
+):
+    query = {}
+    if start_date:
+        query.setdefault("date", {})["$gte"] = start_date
+    if end_date:
+        query.setdefault("date", {})["$lte"] = end_date
+    
+    transactions = await db.transactions.find(query, {"_id": 0}).sort("date", -1).to_list(5000)
+    
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    from io import BytesIO
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Financial Report"
+    
+    ws['A1'] = 'Shaikh Family Portal - Financial Report'
+    ws['A1'].font = Font(bold=True, size=14)
+    
+    total_income = sum(t["amount"] for t in transactions if t["type"] == "income")
+    total_expenses = sum(t["amount"] for t in transactions if t["type"] == "expense")
+    
+    ws['A3'] = 'Total Income'
+    ws['B3'] = total_income
+    ws['A4'] = 'Total Expenses'
+    ws['B4'] = total_expenses
+    ws['A5'] = 'Net Balance'
+    ws['B5'] = total_income - total_expenses
+    
+    headers = ['Date', 'Type', 'Category', 'Amount', 'Description', 'Payment Method']
+    for col, header in enumerate(headers, start=1):
+        cell = ws.cell(row=7, column=col, value=header)
+        cell.font = Font(bold=True)
+    
+    for idx, trans in enumerate(transactions, start=8):
+        date_str = trans['date'][:10] if isinstance(trans['date'], str) else trans['date'].strftime('%Y-%m-%d')
+        ws.cell(row=idx, column=1, value=date_str)
+        ws.cell(row=idx, column=2, value=trans['type'])
+        ws.cell(row=idx, column=3, value=trans['category'])
+        ws.cell(row=idx, column=4, value=trans['amount'])
+        ws.cell(row=idx, column=5, value=trans['description'])
+        ws.cell(row=idx, column=6, value=trans.get('payment_method', 'cash'))
+    
+    for col in range(1, len(headers) + 1):
+        ws.column_dimensions[chr(64 + col)].width = 18
+    
+    stream = BytesIO()
+    wb.save(stream)
+    stream.seek(0)
+    
+    filename = f"family_report_{datetime.now().strftime('%Y%m%d')}.xlsx"
+    return StreamingResponse(
+        stream,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+    )
+
+# Search endpoint
+@api_router.get("/search")
+async def search_transactions(
+    q: str = Query(..., min_length=1),
+    current_user: User = Depends(get_current_user)
+):
+    # Search in description and category
+    regex_pattern = {"$regex": q, "$options": "i"}
+    query = {
+        "$or": [
+            {"description": regex_pattern},
+            {"category": regex_pattern}
+        ]
+    }
+    
+    results = await db.transactions.find(query, {"_id": 0}).sort("date", -1).limit(50).to_list(50)
+    for trans in results:
+        if isinstance(trans.get('date'), str):
+            trans['date'] = datetime.fromisoformat(trans['date'])
+    return results
 async def get_recent_transactions(current_user: User = Depends(get_current_user)):
     transactions = await db.transactions.find({}, {"_id": 0, "date": 1, "type": 1, "category": 1, "amount": 1, "description": 1, "payment_method": 1}).sort("date", -1).limit(10).to_list(10)
     for trans in transactions:

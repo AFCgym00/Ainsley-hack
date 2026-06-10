@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, FileDown, FileSpreadsheet, Search, Calendar } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -26,111 +27,264 @@ const CATEGORY_DISPLAY = {
 };
 
 const ReportsPage = () => {
-  const [transactions, setTransactions] = useState([]);
-  const [limit, setLimit] = useState('50');
+  const [reportData, setReportData] = useState(null);
+  const [period, setPeriod] = useState('monthly');
+  const [category, setCategory] = useState('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
-  const fetchTransactions = async () => {
+  const fetchReport = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API}/transactions`, { params: { limit: parseInt(limit) } });
-      setTransactions(res.data);
+      const params = { period, category };
+      if (startDate) params.start_date = startDate;
+      if (endDate) params.end_date = endDate;
+
+      const res = await axios.get(`${API}/reports/summary`, { params });
+      setReportData(res.data);
     } catch (error) {
-      toast.error('Failed to load transactions');
+      toast.error('Failed to load report');
     } finally {
       setLoading(false);
     }
   };
 
-  const stats = transactions.reduce((acc, trans) => {
-    if (trans.type === 'income') {
-      acc.income += trans.amount;
-    } else {
-      acc.expense += trans.amount;
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      return;
     }
-    return acc;
-  }, { income: 0, expense: 0 });
+
+    try {
+      const res = await axios.get(`${API}/search`, { params: { q: searchQuery } });
+      setSearchResults(res.data);
+      toast.success(`Found ${res.data.length} results`);
+    } catch (error) {
+      toast.error('Search failed');
+    }
+  };
+
+  const exportReport = async (format) => {
+    setExporting(true);
+    try {
+      const params = {};
+      if (startDate) params.start_date = startDate;
+      if (endDate) params.end_date = endDate;
+
+      const res = await axios.get(`${API}/reports/export/${format}`, {
+        params,
+        responseType: 'blob'
+      });
+
+      const blob = new Blob([res.data], {
+        type: format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `family_report_${new Date().toISOString().split('T')[0]}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      toast.success(`${format.toUpperCase()} downloaded successfully!`);
+    } catch (error) {
+      toast.error(`Failed to export ${format.toUpperCase()}`);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
-    <div className="space-y-6" data-testid="reports-page">
-      <div className="flex items-center justify-between">
+    <div className=\"space-y-6\" data-testid=\"reports-page\">
+      <div className=\"flex items-center justify-between\">
         <div>
-          <h1 className="text-3xl font-bold">Transaction Reports</h1>
-          <p className="text-gray-600 mt-1">View and analyze your family expenses</p>
+          <h1 className=\"text-3xl font-bold\">📊 Reports & Analytics</h1>
+          <p className=\"text-gray-600 mt-1 dark:text-gray-400\">Analyze your family expenses & income</p>
         </div>
-        <BarChart3 className="w-10 h-10 text-purple-600" />
+        <BarChart3 className=\"w-10 h-10 text-purple-600\" />
       </div>
 
-      <Card className="p-6">
-        <div className="flex gap-4 mb-6">
-          <Select value={limit} onValueChange={setLimit}>
-            <SelectTrigger className="w-40" data-testid="limit-select">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="25">Last 25</SelectItem>
-              <SelectItem value="50">Last 50</SelectItem>
-              <SelectItem value="100">Last 100</SelectItem>
-              <SelectItem value="500">Last 500</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button data-testid="load-button" onClick={fetchTransactions} disabled={loading}>
-            {loading ? 'Loading...' : 'Load Transactions'}
+      {/* Search Section */}
+      <Card className=\"p-6 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900 dark:to-indigo-900\">
+        <h3 className=\"text-lg font-bold mb-3 flex items-center gap-2\">
+          <Search className=\"w-5 h-5\" />
+          Search Transactions
+        </h3>
+        <div className=\"flex gap-2\">
+          <Input
+            data-testid=\"search-input\"
+            placeholder=\"Search by description or category...\"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            className=\"flex-1\"
+          />
+          <Button data-testid=\"search-button\" onClick={handleSearch}>
+            <Search className=\"w-4 h-4 mr-2\" />
+            Search
           </Button>
         </div>
 
-        {transactions.length > 0 && (
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="p-4 bg-green-50 rounded-lg border border-green-200">
-              <p className="text-sm text-green-700 font-medium">Total Income</p>
-              <p className="text-2xl font-bold text-green-900">₹{stats.income.toFixed(0)}</p>
-            </div>
-            <div className="p-4 bg-red-50 rounded-lg border border-red-200">
-              <p className="text-sm text-red-700 font-medium">Total Expense</p>
-              <p className="text-2xl font-bold text-red-900">₹{stats.expense.toFixed(0)}</p>
-            </div>
+        {searchResults.length > 0 && (
+          <div className=\"mt-4 space-y-2 max-h-64 overflow-y-auto\">
+            {searchResults.map((trans, idx) => (
+              <div key={idx} className=\"flex justify-between items-center p-3 bg-white dark:bg-gray-800 rounded-lg\">
+                <div>
+                  <p className=\"font-medium\">{trans.description}</p>
+                  <p className=\"text-sm text-gray-600 dark:text-gray-400\">
+                    {CATEGORY_DISPLAY[trans.category]} • {new Date(trans.date).toLocaleDateString()}
+                  </p>
+                </div>
+                <p className={`text-lg font-bold ${
+                  trans.type === 'income' ? 'text-green-600' : 'text-red-600'
+                }`}>
+                  {trans.type === 'income' ? '+' : '-'}₹{trans.amount.toFixed(0)}
+                </p>
+              </div>
+            ))}
           </div>
         )}
+      </Card>
 
-        <div className="overflow-x-auto" data-testid="transactions-table">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b">
-                <th className="text-left p-3">Date</th>
-                <th className="text-left p-3">Description</th>
-                <th className="text-left p-3">Category</th>
-                <th className="text-right p-3">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {transactions.length === 0 ? (
-                <tr>
-                  <td colSpan="4" className="text-center p-8 text-gray-500">
-                    Click "Load Transactions" to view reports
-                  </td>
-                </tr>
-              ) : (
-                transactions.map((trans) => (
-                  <tr key={trans.id} className="border-b hover:bg-gray-50">
-                    <td className="p-3">{new Date(trans.date).toLocaleDateString()}</td>
-                    <td className="p-3">{trans.description}</td>
-                    <td className="p-3">
-                      <span className="px-2 py-1 bg-purple-100 text-purple-700 rounded text-sm">
-                        {CATEGORY_DISPLAY[trans.category] || trans.category}
-                      </span>
-                    </td>
-                    <td className={`p-3 text-right font-semibold ${
-                      trans.type === 'income' ? 'text-green-600' : 'text-red-600'
-                    }`}>
-                      {trans.type === 'income' ? '+' : '-'}₹{trans.amount.toFixed(0)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {/* Report Filters */}
+      <Card className=\"p-6\">
+        <h3 className=\"text-lg font-bold mb-4 flex items-center gap-2\">
+          <Calendar className=\"w-5 h-5\" />
+          Generate Report
+        </h3>
+        
+        <div className=\"grid grid-cols-1 md:grid-cols-5 gap-4 mb-4\">
+          <Select value={period} onValueChange={setPeriod}>
+            <SelectTrigger data-testid=\"period-select\">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value=\"daily\">📅 Daily</SelectItem>
+              <SelectItem value=\"weekly\">📆 Weekly</SelectItem>
+              <SelectItem value=\"monthly\">📊 Monthly</SelectItem>
+              <SelectItem value=\"yearly\">📈 Yearly</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={category} onValueChange={setCategory}>
+            <SelectTrigger data-testid=\"category-filter\">
+              <SelectValue placeholder=\"All Categories\" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value=\"all\">All Categories</SelectItem>
+              {Object.entries(CATEGORY_DISPLAY).map(([id, name]) => (
+                <SelectItem key={id} value={id}>{name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Input
+            type=\"date\"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            placeholder=\"Start Date\"
+            data-testid=\"start-date\"
+          />
+
+          <Input
+            type=\"date\"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            placeholder=\"End Date\"
+            data-testid=\"end-date\"
+          />
+
+          <Button 
+            data-testid=\"generate-report\" 
+            onClick={fetchReport} 
+            disabled={loading}
+            className=\"bg-purple-600 hover:bg-purple-700\"
+          >
+            {loading ? 'Loading...' : 'Generate'}
+          </Button>
+        </div>
+
+        {/* Export Buttons */}
+        <div className=\"flex gap-3\">
+          <Button
+            data-testid=\"export-pdf\"
+            onClick={() => exportReport('pdf')}
+            disabled={exporting}
+            variant=\"outline\"
+            className=\"flex items-center gap-2\"
+          >
+            <FileDown className=\"w-4 h-4\" />
+            Export PDF
+          </Button>
+          <Button
+            data-testid=\"export-excel\"
+            onClick={() => exportReport('excel')}
+            disabled={exporting}
+            variant=\"outline\"
+            className=\"flex items-center gap-2\"
+          >
+            <FileSpreadsheet className=\"w-4 h-4\" />
+            Export Excel
+          </Button>
         </div>
       </Card>
+
+      {/* Report Results */}
+      {reportData && (
+        <Card className=\"p-6\">
+          <div className=\"flex justify-between items-center mb-4\">
+            <h3 className=\"text-xl font-bold\">{period.charAt(0).toUpperCase() + period.slice(1)} Report</h3>
+            <div className=\"grid grid-cols-3 gap-4 text-sm\">
+              <div className=\"text-center\">
+                <p className=\"text-gray-600 dark:text-gray-400\">Income</p>
+                <p className=\"text-lg font-bold text-green-600\">₹{reportData.summary?.income?.toFixed(0) || '0'}</p>
+              </div>
+              <div className=\"text-center\">
+                <p className=\"text-gray-600 dark:text-gray-400\">Expense</p>
+                <p className=\"text-lg font-bold text-red-600\">₹{reportData.summary?.expense?.toFixed(0) || '0'}</p>
+              </div>
+              <div className=\"text-center\">
+                <p className=\"text-gray-600 dark:text-gray-400\">Balance</p>
+                <p className=\"text-lg font-bold text-blue-600\">₹{reportData.summary?.balance?.toFixed(0) || '0'}</p>
+              </div>
+            </div>
+          </div>
+
+          {reportData.data.length === 0 ? (
+            <p className=\"text-center text-gray-500 py-8\">No data found for selected filters</p>
+          ) : (
+            <div className=\"overflow-x-auto\">
+              <table className=\"w-full\">
+                <thead>
+                  <tr className=\"border-b\">
+                    <th className=\"text-left p-3\">Period</th>
+                    <th className=\"text-right p-3\">Income</th>
+                    <th className=\"text-right p-3\">Expense</th>
+                    <th className=\"text-right p-3\">Balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reportData.data.map((row, idx) => (
+                    <tr key={idx} className=\"border-b hover:bg-gray-50 dark:hover:bg-gray-800\">
+                      <td className=\"p-3\">{row.period}</td>
+                      <td className=\"p-3 text-right text-green-600 font-semibold\">₹{row.income.toFixed(0)}</td>
+                      <td className=\"p-3 text-right text-red-600 font-semibold\">₹{row.expense.toFixed(0)}</td>
+                      <td className=\"p-3 text-right text-blue-600 font-bold\">₹{row.balance.toFixed(0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
     </div>
   );
 };
