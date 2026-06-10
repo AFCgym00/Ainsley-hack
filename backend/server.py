@@ -315,6 +315,10 @@ async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
     bank_income = sum(item["total"] for item in data["bank_totals"] if item["_id"] == "income")
     bank_expenses = sum(item["total"] for item in data["bank_totals"] if item["_id"] == "expense")
     
+    net_profit = total_income - total_expenses
+    cash_in_hand = cash_income - cash_expenses
+    bank_balance = bank_income - bank_expenses
+    
     return DashboardStats(
         total_income=total_income,
         total_expenses=total_expenses,
