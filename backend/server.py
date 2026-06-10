@@ -641,7 +641,7 @@ async def get_report_summary(
         return {"period": period, "data": [], "summary": {"income": 0, "expense": 0, "balance": 0}}
     
     df = pd.DataFrame(transactions)
-    df['date'] = pd.to_datetime(df['date'])
+    df['date'] = pd.to_datetime(df['date'], format='ISO8601', utc=True)
     
     total_income = df[df['type'] == 'income']['amount'].sum()
     total_expense = df[df['type'] == 'expense']['amount'].sum()
@@ -732,7 +732,7 @@ async def export_pdf_report(
         pdf.cell(60, 8, desc, border=1)
         pdf.ln()
     
-    pdf_bytes = pdf.output(dest='S').encode('latin1')
+    pdf_bytes = bytes(pdf.output(dest='S'))
     buffer = BytesIO(pdf_bytes)
     
     filename = f"family_report_{datetime.now().strftime('%Y%m%d')}.pdf"

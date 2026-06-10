@@ -99,7 +99,9 @@ const AIGuardianPage = () => {
           AI Family Guardian
         </h1>
         <p className="mt-2 text-gray-600 dark:text-gray-400">
-          {user?.is_zaheer_bhai ? '🕊️ Zaheer Bhai ke liye special caring assistant' : 'Aapka caring financial advisor'}
+          {user?.is_zaheer_bhai
+            ? '🕊️ Zaheer Bhai ke liye special caring assistant'
+            : `${user?.name ? user.name + ' bhai' : 'Aapka'} caring family advisor — humesha aapke saath`}
         </p>
       </div>
 
