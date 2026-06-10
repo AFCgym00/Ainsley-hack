@@ -44,6 +44,9 @@ class User(BaseModel):
     name: str
     phone: str
     role: Literal["admin", "member"] = "member"
+    family_group: Optional[str] = "family_1"
+    pin: Optional[str] = None
+    is_zaheer_bhai: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class LoginRequest(BaseModel):
@@ -54,6 +57,14 @@ class SignupRequest(BaseModel):
     name: str
     phone: str
     password: str
+    pin: Optional[str] = None
+    is_zaheer_bhai: Optional[bool] = False
+
+class PINRequest(BaseModel):
+    pin: str
+
+class PINSetRequest(BaseModel):
+    pin: str
 
 class AuthResponse(BaseModel):
     token: str
@@ -179,11 +190,15 @@ async def signup(request: SignupRequest):
     user = User(
         name=request.name,
         phone=request.phone,
-        role="admin" if user_count == 0 else "member"
+        role="admin" if user_count == 0 else "member",
+        is_zaheer_bhai=request.is_zaheer_bhai or False,
+        family_group="family_1" if request.is_zaheer_bhai else "family_2"
     )
     
     user_dict = user.model_dump()
     user_dict['password_hash'] = pwd_context.hash(request.password)
+    if request.pin:
+        user_dict['pin_hash'] = pwd_context.hash(request.pin)
     user_dict['created_at'] = user_dict['created_at'].isoformat()
     
     await db.users.insert_one(user_dict)
@@ -210,6 +225,30 @@ async def login(request: LoginRequest):
 @api_router.get("/auth/me", response_model=User)
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+@api_router.post("/auth/set-pin")
+async def set_pin(request: PINSetRequest, current_user: User = Depends(get_current_user)):
+    if len(request.pin) != 4 or not request.pin.isdigit():
+        raise HTTPException(status_code=400, detail="PIN must be 4 digits")
+    
+    pin_hash = pwd_context.hash(request.pin)
+    await db.users.update_one(
+        {"id": current_user.id},
+        {"$set": {"pin_hash": pin_hash}}
+    )
+    return {"message": "PIN set successfully"}
+
+@api_router.post("/auth/verify-pin")
+async def verify_pin(request: PINRequest, current_user: User = Depends(get_current_user)):
+    user_doc = await db.users.find_one({"id": current_user.id}, {"_id": 0})
+    
+    if not user_doc.get('pin_hash'):
+        raise HTTPException(status_code=400, detail="No PIN set for this user")
+    
+    if not pwd_context.verify(request.pin, user_doc['pin_hash']):
+        raise HTTPException(status_code=401, detail="Invalid PIN")
+    
+    return {"message": "PIN verified", "verified": True}
 
 # AI Natural Language endpoint
 @api_router.post("/ai/parse")
