@@ -261,7 +261,7 @@ async def delete_transaction(
 # Dashboard endpoint
 @api_router.get("/dashboard/stats", response_model=DashboardStats)
 async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
-    transactions = await db.transactions.find({}, {"_id": 0}).to_list(10000)
+    transactions = await db.transactions.find({}, {"_id": 0, "type": 1, "amount": 1, "payment_method": 1}).to_list(10000)
     
     total_income = sum(t["amount"] for t in transactions if t["type"] == "income")
     total_expenses = sum(t["amount"] for t in transactions if t["type"] == "expense")
@@ -287,7 +287,7 @@ async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
 
 @api_router.get("/dashboard/category-totals")
 async def get_category_totals(current_user: User = Depends(get_current_user)):
-    transactions = await db.transactions.find({}, {"_id": 0}).to_list(10000)
+    transactions = await db.transactions.find({}, {"_id": 0, "category": 1, "type": 1, "amount": 1}).to_list(10000)
     
     category_map = {}
     for trans in transactions:
@@ -321,7 +321,7 @@ async def get_report_summary(
     if end_date:
         query.setdefault("date", {})["$lte"] = end_date
     
-    transactions = await db.transactions.find(query, {"_id": 0}).to_list(10000)
+    transactions = await db.transactions.find(query, {"_id": 0, "date": 1, "type": 1, "amount": 1, "id": 1}).to_list(10000)
     
     df = pd.DataFrame(transactions)
     if df.empty:
@@ -360,7 +360,7 @@ async def export_pdf_report(
     if end_date:
         query.setdefault("date", {})["$lte"] = end_date
     
-    transactions = await db.transactions.find(query, {"_id": 0}).sort("date", -1).to_list(10000)
+    transactions = await db.transactions.find(query, {"_id": 0, "date": 1, "type": 1, "category": 1, "amount": 1, "description": 1}).sort("date", -1).to_list(10000)
     
     pdf = FPDF()
     pdf.add_page()
@@ -421,7 +421,7 @@ async def export_excel_report(
     if end_date:
         query.setdefault("date", {})["$lte"] = end_date
     
-    transactions = await db.transactions.find(query, {"_id": 0}).sort("date", -1).to_list(10000)
+    transactions = await db.transactions.find(query, {"_id": 0, "date": 1, "type": 1, "category": 1, "amount": 1, "description": 1, "payment_method": 1, "upi_id": 1}).sort("date", -1).to_list(10000)
     
     wb = Workbook()
     ws = wb.active
