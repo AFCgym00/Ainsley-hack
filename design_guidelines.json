@@ -1,0 +1,152 @@
+{
+  "theme_and_archetype": {
+    "theme": "Light",
+    "archetype": "1 (Organic & Earthy)",
+    "reasoning": "Home finance is personal and needs a calm, trustworthy environment. The Organic & Earthy archetype avoids the coldness of corporate fintech and the intensity of crypto dashboards, grounding the user with warm sand, deep forest greens, and terracotta accents.",
+    "dark_mode_support": "Fully supported with inverted earthy tones (Deep Forest Night background)."
+  },
+  "typography": {
+    "strategy": "Soft Utility",
+    "primary_font": "Manrope",
+    "secondary_font": "IBM Plex Sans",
+    "headings": {
+      "font_family": "Manrope, sans-serif",
+      "h1": "text-4xl sm:text-5xl tracking-tight font-light",
+      "h2": "text-2xl sm:text-3xl tracking-tight font-medium",
+      "h3": "text-xl sm:text-2xl tracking-tight font-medium",
+      "h4": "text-lg sm:text-xl font-medium"
+    },
+    "body": {
+      "font_family": "IBM Plex Sans, sans-serif",
+      "base": "text-base leading-relaxed",
+      "small": "text-sm",
+      "labels": "uppercase text-xs tracking-[0.2em] font-semibold"
+    },
+    "forbidden_fonts": [
+      "Inter",
+      "Roboto",
+      "Open Sans",
+      "Lato",
+      "Syne",
+      "Space Grotesk"
+    ]
+  },
+  "colors": {
+    "light": {
+      "background": "#FDFBF7",
+      "surface": "#FFFFFF",
+      "surface_muted": "#F5F2EC",
+      "text_primary": "#2D3A31",
+      "text_secondary": "#667069",
+      "border": "#EAE6DF",
+      "primary": "#B75D46",
+      "primary_foreground": "#FFFFFF",
+      "success": "#5A8265",
+      "destructive": "#D16053"
+    },
+    "dark": {
+      "background": "#111613",
+      "surface": "#171C19",
+      "surface_muted": "#1E2521",
+      "text_primary": "#F2EFE9",
+      "text_secondary": "#9FA8A2",
+      "border": "#2C352F",
+      "primary": "#C9745E",
+      "primary_foreground": "#111613",
+      "success": "#76A683",
+      "destructive": "#E27E72"
+    },
+    "forbidden_colors": [
+      "#1B93A4",
+      "#9D4CDD",
+      "#7351B7"
+    ],
+    "rules": [
+      "No pure #000000 or #FFFFFF without context; use tinted neutrals.",
+      "Use Success (Green) for Income/Cash in Hand, and Destructive (Red) for Expenses.",
+      "Primary CTA is Terracotta; use sparingly to guide primary actions like 'Add Transaction'."
+    ]
+  },
+  "spacing_and_layout": {
+    "spacing_scale": "Generous Spacing Philosophy. Use p-4 to p-8 for internal card padding.",
+    "grid_strategy": "MODE B: THE CONTROL ROOM GRID (For Dashboards)",
+    "grid_rules": {
+      "base": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4",
+      "gap": "gap-4 md:gap-6",
+      "spans": {
+        "summary_widget": "col-span-1",
+        "primary_chart": "col-span-2 row-span-2 lg:col-span-3",
+        "feed_list": "col-span-1 row-span-2"
+      }
+    },
+    "general_rules": [
+      "Containers with borders MUST have internal padding (p-6 or p-8) to prevent text collision.",
+      "Mobile-first: always start with grid-cols-1.",
+      "Grid items must be direct children. Override stretch with align-items: start if needed."
+    ]
+  },
+  "surface_styles": {
+    "dashboard_cards": {
+      "style": "Flat Solid",
+      "border_radius": "rounded-lg (max 8px)",
+      "border": "1px solid border-border",
+      "shadow": "none by default",
+      "hover_state": "-translate-y-1 shadow-lg transition-all duration-200 ease-out"
+    },
+    "headers_nav": {
+      "style": "Solid Background with hard bottom border (1px border-border).",
+      "z_index": "z-50"
+    },
+    "modals": {
+      "style": "Flat Solid with heavy drop shadow (shadow-2xl), 1px subtle border."
+    }
+  },
+  "components": {
+    "strategy": "Shadcn UI customized for Organic & Earthy archetype. Flat, dense, highly legible.",
+    "buttons": "Rectangular (rounded-md), hover state must be lighter hue of active state. ALWAYS explicit text color on hover.",
+    "inputs_forms": "Use Shadcn Form, Input, Select. Customize with our border colors. Focus state must have ring-2 ring-primary/50.",
+    "charts": "Use Recharts or Shadcn chart components. Provide accessible color palettes. Avoid 3D charts. Keep tooltips clean.",
+    "tables": "Dense rows, subtle hover bg (hover:bg-surface_muted). Right-align numeric columns (currency).",
+    "forbidden_patterns": [
+      "Overuse of cards - use pure border-collapse grids for dense data when appropriate.",
+      "HTML-based selects/datepickers."
+    ]
+  },
+  "motion_and_interactions": {
+    "hover_states": "All interactive elements need hover states.",
+    "transitions": "Use specific properties: transition-colors, transition-transform. Duration 200ms ease-out.",
+    "accessibility": "Respect prefers-reduced-motion. Animations must not block keyboard navigation."
+  },
+  "accessibility": {
+    "contrast": "Minimum 4.5:1 for normal text, 3:1 for large text. Tested against WCAG AA / APCA.",
+    "testing_attributes": "All interactive and key informational elements MUST include a data-testid attribute (kebab-case, role-based). Examples: data-testid='login-submit-button', data-testid='add-expense-button'."
+  },
+  "media_and_assets": {
+    "icons": {
+      "library": "lucide-react",
+      "usage": "Use consistently sized icons (w-5 h-5 for inline, w-8 h-8 for widgets). Stroke width 1.5 for a clean, modern look."
+    },
+    "images": {
+      "hero_background": {
+        "url": "https://images.unsplash.com/photo-1624324381691-fc1bb5a2dafe?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2ODh8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMHdhcm0lMjBzYW5kJTIwYW5kJTIwZGVlcCUyMGdyZWVuJTIwdGV4dHVyZSUyMGJhY2tncm91bmR8ZW58MHx8fHwxNzgxMTA4ODA0fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Aerial view of white sand beach (Warm sand and green texture) - good for subtle auth page background."
+      },
+      "avatar_placeholder": {
+        "url": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBoZWFkc2hvdCUyMHBob3RvZ3JhcGh5JTIwc21pbGluZ3xlbnwwfHx8fDE3ODExMDg4MTZ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Professional smiling woman headshot - use for user avatar."
+      },
+      "property_icon": {
+        "url": "https://images.unsplash.com/photo-1558661091-5cc1b64d0dc5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODh8MHwxfHNlYXJjaHwxfHxtaW5pbWFsaXN0JTIwbW9kZXJuJTIwaG91c2UlMjBpY29ufGVufDB8fHx8MTc4MTEwODgxNnww&ixlib=rb-4.1.0&q=85",
+        "description": "Minimalist modern house - use for app branding/logo placeholder if needed."
+      }
+    }
+  },
+  "page_specific_instructions": {
+    "auth_flow": "Phone/OTP verification. Split screen: Left side clean form (white/dark bg), Right side uses the hero_background image with a dark overlay (bg-black/30). Minimalist layout.",
+    "dashboard": "Top row MUST highlight Net Profit, Cash in Hand, and Bank Balance as 'One primary KPI above the fold'. Use large font (text-4xl). Next section: QR/UPI tracking feed and Income vs Expenses chart. Category breakdown below.",
+    "expense_categories": "Use standard Shadcn Select or Command palette for categorizing (Light Bill, Mobile Bill, Rent, etc.). Use distinct, muted earth-tone colors in pie charts for categories.",
+    "reports": "Server-side export buttons (Excel/PDF) should be prominent at the top of the reports view. Use dense DataTables (Shadcn Table) for category-wise and time-wise reports.",
+    "offline_mode": "Include a subtle status indicator in the top Nav (Online / Offline / Syncing). When offline, disable export buttons but allow data entry. Use standard badge for status.",
+    "file_extension": "Target implementation in .js files, NOT .tsx files."
+  }
+}
