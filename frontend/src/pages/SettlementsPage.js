@@ -120,7 +120,7 @@ const SettlementsPage = () => {
           ) : (
             <Card className="p-6 text-center">
               <p className="text-gray-600 dark:text-gray-400">
-                🎉 All settled! No dues among family members.
+                All settled! No dues among family members.
               </p>
             </Card>
           )}
